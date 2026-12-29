@@ -1,76 +1,96 @@
 # Räknefart
 
-Ett mattespel för barn (6–13 år) där man räknar så snabbt man kan och tävlar mot sitt eget rekord. Syskonspel till Läsfart. Hobbyprojekt, spelas av familjen på mobil, surfplatta och dator.
+A maths game for children (ages 6–13): calculate as fast as you can and race your own record. Sibling of Läsfart. Hobby project, played by the family on phones, tablets and computers.
 
-## Principer (bryt inte mot dessa)
-- All text som barnen ser ska vara på svenska. Decimalkomma i tider (34,2).
-- Inga annonser, inget pay-to-win, inga köp. Man tävlar mot sig själv, aldrig mot andra spelare.
-- Ingen Cloudflare och ingen backend. Allt ligger i git.
-- Inget byggsteg. Hela spelet är `index.html` med CSS och JS inline. Filerna i roten publiceras exakt som de är, och `index.html` går att öppna direkt i en webbläsare (då utan offlineläge).
-- Inget laddas externt. Typsnitten Fredoka och Atkinson Hyperlegible ligger i `fonts/` (SIL OFL, licenstexten bredvid) och laddas via `@font-face`. Länka inte till Google Fonts, det skickar besökarens IP-adress till Google (GDPR). Spelet ska fungera med reservtypsnitten om typsnitten inte laddar.
-- Spelet ska fungera offline.
+Docs, code comments and commit messages are in English. The game itself is in Swedish.
 
-## Filer
-- `index.html` — hela spelet.
-- `sw.js` — service worker som sparar alla filer för offlineläge.
-- `manifest.webmanifest` och `icons/` — gör att spelet kan läggas på hemskärmen.
-- `fonts/` — typsnitten (woff2) med sina OFL-licenser.
-- `CNAME` — egen domän för GitHub Pages.
-- `CLAUDE.md` — den här filen.
+## Principles (do not break these)
+- All text the children see is in Swedish. Decimal comma in times (34,2).
+- No ads, no pay-to-win, no purchases. You compete against yourself, never against other players.
+- No Cloudflare and no backend. Everything lives in git.
+- No build step. The whole game is `index.html` with inline CSS and JS. The files in the root are published exactly as they are, and `index.html` can be opened directly in a browser (without offline mode).
+- Nothing is loaded from other sites. The fonts Fredoka and Atkinson Hyperlegible are in `fonts/` (SIL OFL, licence texts alongside) and load via `@font-face`. Do not link to Google Fonts: it sends the visitor's IP address to Google (GDPR). The game must still work with the fallback fonts.
+- The game must work offline.
 
-## Offlineläge
-`sw.js` sparar filerna i listan `FILES` vid första besöket och svarar sedan från cachen. **Höj `VERSION` i `sw.js` vid varje ändring av en publicerad fil**, annars fortsätter installerade kopior att visa den gamla versionen. Lägg till nya filer i `FILES`.
+## Files
+- `index.html` — the whole game.
+- `sw.js` — service worker that stores all files for offline mode.
+- `manifest.webmanifest` and `icons/` — let the game be added to the home screen.
+- `fonts/` — the fonts (woff2) with their OFL licences.
+- `CNAME` — custom domain for GitHub Pages.
+- `CLAUDE.md` — this file.
 
-## Spellägen
-Läget väljs med flikarna ovanför banlistan och gäller alla banor (`MODES`, valt läge sparas i `state.mode`).
-- **Lopp** (`race`): 20 rätta svar, så snabbt som möjligt. Rekord = bästa tid, ger stjärnor.
-- **Minutjakt** (`sprint`): så många rätt som möjligt på 60 sekunder (`SPRINT`). Fel kostar 3 sekunder av tiden. Spöket springer i rekordtempo.
-- **Tre liv** (`lives`): varje tal har en egen tidsgräns som börjar på `t[0] × 2` sekunder och blir 6 % kortare för varje rätt svar, men aldrig under `t[1] × 0,7`. Fel svar eller för sent svar kostar ett liv. Tre liv (`LIVES`). Målflaggan är rekordet.
+## Offline mode
+`sw.js` stores the files in the `FILES` list on the first visit and then answers from the cache. **Bump `VERSION` in `sw.js` whenever a published file changes**, otherwise installed copies keep showing the old version. Add new files to `FILES`.
 
-I Minutjakt och Tre liv är rekordet antal rätt, och de ger inga stjärnor. Missade uppgifter samlas och återkommer i alla lägen.
+## Game modes
+The mode is chosen with the tabs above the level list and applies to every level (`MODES`, the choice is saved in `state.mode`).
+- **Lopp** (`race`): a fixed number of correct answers, as fast as possible. Record = best time, gives stars.
+- **Minutjakt** (`sprint`): as many correct answers as possible in 60 seconds (`SPRINT`). A wrong answer costs 3 seconds. The ghost runs at record pace.
+- **Tre liv** (`lives`): each problem has its own time limit, which shrinks with every correct answer down to a floor. A wrong or late answer costs a life. Three lives (`LIVES`). The finish flag is the record.
 
-## Spelregler
-- Ett lopp = 20 rätta svar (`GOAL`).
-- Svaret rättas automatiskt när rätt antal siffror är inskrivet. Ingen enter-knapp.
-- Fel svar: +3 sekunder (`PENALTY`), rätt svar visas i 1,1 s, uppgiften kommer tillbaka 3 uppgifter senare.
-- Missade uppgifter sparas per spelare och bana (max 12) och dyker upp i ca 30 % av uppgifterna i senare lopp. De tas bort när de besvaras rätt på första försöket.
-- Spöket ("R") springer i takt med spelarens rekord på banan.
-- Stjärnor: 1 för att gå i mål, 2 och 3 om snittiden per tal är under banans gränser `t: [tvåStjärnor, treStjärnor]` (sekunder).
-- Alla banor är öppna. Ingen upplåsning.
+In Minutjakt and Tre liv the record is the number of correct answers, and they give no stars. Missed problems are collected and come back in every mode.
 
-## Banor
-Banorna ligger i arrayen `LEVELS`. Varje bana:
+## Pace for younger children
+Each player has a `young` setting ("8 år eller yngre"), chosen when the player is added and changeable above the level list. It belongs to the player, not the level, because older children also play the easy levels. The values are in `PACES`:
+
+| | `normal` | `young` |
+|---|---|---|
+| Correct answers per race (`goal`) | 20 | 10 |
+| Right answer shown (`right`) | 0.17 s | 0.6 s |
+| Answer shown after a mistake (`wrong`) | 1.1 s | 2.5 s |
+| Clock stops while the answer is shown (`hold`) | no | yes |
+| Star limits (`star`) | `t` | `t × 1.5` |
+| Tre liv, first time limit (`limit`) | `t[0] × 2` s | `t[0] × 4` s |
+| Tre liv, factor per correct answer (`shrink`) | 0.94 | 0.97 |
+| Tre liv, shortest time limit (`floor`) | `t[1] × 0.7` s | `t[1] × 2` s |
+
+Records are saved separately per pace, since they cannot be compared. Stars and missed problems are shared.
+
+## Rules
+- The answer is checked automatically once the right number of digits is entered. No enter key.
+- Wrong answer: +3 seconds (`PENALTY`), the right answer is shown, and the problem comes back 3 problems later.
+- Missed problems are saved per player and level (max 12) and make up about 30 % of the problems in later rounds. They are removed when answered correctly on the first try.
+- The ghost ("R") runs at the pace of the player's record on the level.
+- Stars: 1 for finishing, 2 and 3 if the average time per problem is within the level's limits `t: [twoStars, threeStars]` (seconds).
+- All levels are open. Nothing to unlock.
+
+## Levels
+The levels are in the `LEVELS` array. Each level:
 ```js
 { id:'gg1', name:'Gånger 2, 5 och 10', hint:'Från 8 år', t:[4,2.5], gen(){ return P('3 × 4', 12); } }
 ```
-- `gen()` returnerar `P(fråga, svar, blank)`. Med `blank = true` markerar `?` i frågan var svaret ska stå (t.ex. `'7 + ? = 10'`). Annars visas `fråga = ?`.
-- Använd riktiga tecken: `−` (minus), `×`, `÷`.
-- Svaren måste vara heltal ≥ 0 och högst 4 siffror.
-- Ändra aldrig en befintlig banas `id`, då försvinner sparade rekord.
-- `mix` plockar slumpvis från övriga banor utom de lättaste. Uppdatera filtret om nya banor läggs till.
+- `gen()` returns `P(question, answer, blank)`. With `blank = true`, `?` in the question marks where the answer goes (e.g. `'7 + ? = 10'`). Otherwise `question = ?` is shown.
+- Use the real characters: `−` (minus), `×`, `÷`.
+- Answers must be integers ≥ 0 with at most 4 digits.
+- Never change the `id` of an existing level: saved records would be lost.
+- `mix` picks at random from the other levels except the easiest ones. Update the filter when adding levels.
 
-## Sparad data
-`localStorage`, nyckel `raknefart-v1`, alltid inom try/catch:
+## Saved data
+`localStorage`, key `raknefart-v1`, always inside try/catch:
 ```js
-{ players:[{ id, name, levels:{ [levelId]: { best: ms|null, stars: 0-3, sprint?: antal, lives?: antal, missed: [{q,a,blank}] } } }],
+{ players:[{ id, name, young?: bool, levels:{ [levelId]: {
+    best: ms|null, sprint?: count, lives?: count,         // normal pace
+    best10?: ms, sprint10?: count, lives10?: count,       // young pace
+    stars: 0-3, missed: [{q,a,blank}] } } }],
   current: playerId, mode: 'race'|'sprint'|'lives' }
 ```
-Barnens rekord får inte försvinna. Om strukturen ändras: lägg till en migrering som läser gammal data, och byt bara nyckel om det är nödvändigt.
+The children's records must not disappear. If the structure changes, add a migration that reads the old data, and only change the key if necessary.
 
 ## Design
-- Färger är CSS-variabler på `:root` med mörkt läge via `prefers-color-scheme` och `data-theme`. Använd alltid variablerna.
-- Fredoka för siffror och rubriker, Atkinson Hyperlegible för brödtext (lättläst för barn).
-- Löparbanan (blå bana, gul spelarbricka, rutig målflagga) är spelets kännetecken.
-- Respektera `prefers-reduced-motion`. Siffertangenterna reagerar på `pointerdown` för snabbhet, och tangentbordet fungerar på dator (siffror, Backspace, Escape).
-- Viktigt: element som döljs med attributet `hidden` men har `display` satt i CSS behöver en `[hidden]{display:none}`-regel, annars syns de ändå (det var orsaken till en bugg där "Kör!" låg kvar över uppgiften).
+- Colours are CSS variables on `:root`, with dark mode via `prefers-color-scheme` and `data-theme`. Always use the variables.
+- Fredoka for digits and headings, Atkinson Hyperlegible for body text (easy for children to read).
+- The running track (blue track, yellow player token, chequered finish flag) is the game's signature.
+- Respect `prefers-reduced-motion`. The digit keys react to `pointerdown` for speed, and the keyboard works on computers (digits, Backspace, Escape).
+- Important: elements hidden with the `hidden` attribute that also have `display` set in CSS need a `[hidden]{display:none}` rule, otherwise they still show.
 
-## Testa efter ändringar
-1. Syntaxkontroll: `python3 -c "import re;s=open('index.html').read();open('/tmp/a.js','w').write(re.search(r'<script>(.*)</script>',s,re.S).group(1))" && node --check /tmp/a.js`
-2. Öppna `index.html` i webbläsaren: skapa en spelare, kör ett lopp, svara fel minst en gång, kontrollera resultatsidan, kör igen så spöket syns. Prova även Minutjakt och Tre liv (låt tiden gå ut).
-3. Kolla smal mobilvy (ca 375 px) och både ljust och mörkt läge.
-4. Offline (via en lokal server, t.ex. `npx serve .`): ladda sidan, slå av nätet i DevTools och ladda om.
+## Test after changes
+1. Syntax check: `node -e "new Function(require('fs').readFileSync('index.html','utf8').match(/<script>([\s\S]*)<\/script>/)[1])"`
+2. Open `index.html` in the browser: create a player, run a race, answer wrong at least once, check the result page, run again so the ghost shows. Also try Minutjakt and Tre liv (let the time run out), and both paces.
+3. Check a narrow phone view (about 375 px) and both light and dark mode.
+4. Offline (via a local server, e.g. `npx serve .`): load the page, turn off the network in DevTools and reload.
 
-## Publicering
-GitHub Pages publicerar grenen `main` från roten (repo `dlundin-private/raknefart`). En push till `main` är live efter någon minut på https://raknefart.chandler.se (filen `CNAME`, DNS-posten pekar på `dlundin-private.github.io`).
+## Publishing
+GitHub Pages publishes the `main` branch from the root (repo `dlundin-private/raknefart`). A push to `main` is live within a few minutes at https://raknefart.chandler.se (the `CNAME` file; the DNS record points to `dlundin-private.github.io`).
 
-Sparningen i `localStorage` hör ihop med domänen. Byt inte domän, då börjar alla spelare om från noll.
+The `localStorage` data belongs to the domain. Do not change the domain, or every player starts over.

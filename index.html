@@ -67,10 +67,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .pname{font:600 21px/1.2 'Fredoka',system-ui,sans-serif}
 .pmeta{color:var(--muted);font-size:15px}
 .prow .del{width:52px;color:var(--muted);font-size:22px;border-radius:16px}
-.add{display:flex;gap:10px;margin-top:14px}
+.add{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .add input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
 .btn{background:var(--track);color:#fff;font:600 18px/1 'Fredoka',system-ui,sans-serif;padding:14px 20px;border-radius:14px}
 .btn.alt{background:var(--key);color:var(--ink)}
+.check{display:flex;align-items:center;gap:10px;padding:8px 2px;font-size:16px;cursor:pointer;flex:none}
+.check input{width:24px;height:24px;margin:0;accent-color:var(--track);flex:none}
+.add .check{flex-basis:100%}
 .empty{color:var(--muted);padding:6px 2px}
 
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}
@@ -160,6 +163,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
     <form id="addForm" class="add" autocomplete="off">
       <input id="newName" maxlength="16" placeholder="Skriv ditt namn" aria-label="Namn på ny spelare">
       <button class="btn" type="submit">Lägg till</button>
+      <label class="check"><input id="newYoung" type="checkbox">Jag är 8 år eller yngre</label>
     </form>
   </section>
 
@@ -171,7 +175,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
     <div class="modes" role="group" aria-label="Spelläge">
       <button class="mode" data-mode="race">Lopp</button><button class="mode" data-mode="sprint">Minutjakt</button><button class="mode" data-mode="lives">Tre liv</button>
     </div>
-    <p id="modeLead" class="lead" style="margin-top:0"></p>
+    <p id="modeLead" class="lead" style="margin:0 0 6px"></p>
+    <label class="check" style="margin-bottom:8px"><input id="youngBox" type="checkbox">8 år eller yngre: lugnare tempo</label>
     <div id="lvlList" class="levels"></div>
   </section>
 
@@ -221,12 +226,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <script>
 (function(){
 'use strict';
-const GOAL = 20, PENALTY = 3000, STORE = 'raknefart-v1';
+const PENALTY = 3000, STORE = 'raknefart-v1';
 const SPRINT = 60000, LIVES = 3;
+
+/* goal: correct answers per race. right/wrong: how long the answer is shown (ms).
+   hold: stop the clock while it is shown. star: factor on the star limits.
+   limit/shrink/floor: time per problem in lives mode.
+   key: suffix for the saved records, since the two paces cannot be compared */
+const PACES = {
+  normal: {goal:20, right:170, wrong:1100, hold:false, star:1,   limit:2, shrink:.94, floor:.7, key:''},
+  young:  {goal:10, right:600, wrong:2500, hold:true,  star:1.5, limit:4, shrink:.97, floor:2,  key:'10'},
+};
 
 /* race: fixed number of answers, best time. sprint and lives: best number of correct answers */
 const MODES = {
-  race:   {lead:'20 rätta svar tar dig i mål. Varje fel kostar 3 sekunder.'},
+  race:   {lead:'{goal} rätta svar tar dig i mål. Varje fel kostar 3 sekunder.'},
   sprint: {lead:'Så många rätt du hinner på en minut. Varje fel kostar 3 sekunder.'},
   lives:  {lead:'Svara innan tiden tar slut. Den blir kortare för varje rätt svar. Tre fel och det är slut.'},
 };
@@ -276,6 +290,8 @@ const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); }
 const player = () => state.players.find(p => p.id === state.current);
 const rec = (p, lid) => (p.levels[lid] = p.levels[lid] || {best:null, stars:0, missed:[]});
 const totalStars = p => Object.values(p.levels).reduce((s,l) => s + (l.stars||0), 0);
+const paceOf = p => p.young ? PACES.young : PACES.normal;
+const recKey = (m, pace) => (m === 'race' ? 'best' : m) + pace.key;
 const mode = () => MODES[state.mode] ? state.mode : 'race';
 const hearts = n => '♥'.repeat(n) + '<span class="off">' + '♥'.repeat(LIVES-n) + '</span>';
 
@@ -317,8 +333,8 @@ $('addForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('newName').value.trim();
   if (!name) { $('newName').focus(); return; }
-  const p = {id: Date.now().toString(36) + r(100,999), name, levels:{}};
-  state.players.push(p); state.current = p.id; $('newName').value = '';
+  const p = {id: Date.now().toString(36) + r(100,999), name, young:$('newYoung').checked, levels:{}};
+  state.players.push(p); state.current = p.id; $('newName').value = ''; $('newYoung').checked = false;
   save(); openLevels();
 });
 
@@ -326,20 +342,20 @@ function openLevels(){
   const p = player(); if (!p) return renderPlayers();
   $('whoToken').textContent = p.name.charAt(0).toUpperCase();
   $('whoName').textContent = p.name;
-  const m = mode();
+  const m = mode(), pace = paceOf(p);
   document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
-  $('modeLead').textContent = MODES[m].lead;
+  $('modeLead').textContent = MODES[m].lead.replace('{goal}', pace.goal);
+  $('youngBox').checked = !!p.young;
   const list = $('lvlList'); list.innerHTML = '';
   LEVELS.forEach(l => {
-    const lr = p.levels[l.id];
+    const lr = p.levels[l.id], best = lr && lr[recKey(m, pace)];
     const b = document.createElement('button'); b.className = 'lvl';
     if (m === 'race'){
       b.innerHTML = '<span class="ln"></span><span class="ls"><span class="stars">' + starHTML(lr ? lr.stars : 0) +
         '</span><span class="best"></span></span><span class="lh"></span>';
-      b.querySelector('.best').textContent = lr && lr.best ? 'Rekord ' + sec(lr.best) + ' s' : 'Inget rekord än';
+      b.querySelector('.best').textContent = best ? 'Rekord ' + sec(best) + ' s' : 'Inget rekord än';
     } else {
       b.innerHTML = '<span class="ln"></span><span class="ls"><span class="rec"></span><span class="best"></span></span><span class="lh"></span>';
-      const best = lr && lr[m];
       b.querySelector('.rec').textContent = best ? best + ' rätt' : '';
       b.querySelector('.best').textContent = best ? 'rekord' : 'Inget rekord än';
     }
@@ -351,6 +367,7 @@ function openLevels(){
   show('levels');
 }
 $('switchBtn').onclick = renderPlayers;
+$('youngBox').onchange = e => { player().young = e.target.checked; save(); openLevels(); };
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => { state.mode = b.dataset.mode; save(); openLevels(); });
 
 /* ---------- race ---------- */
@@ -361,16 +378,16 @@ function place(el, frac){
 }
 
 /* the record to beat: a time in race mode, a number of correct answers otherwise */
-const bestOf = () => race.mode === 'race' ? race.lr.best : race.lr[race.mode] || 0;
+const bestOf = () => race.lr[recKey(race.mode, race.pace)] || 0;
 /* how many correct answers reach the finish flag */
-const target = () => race.mode === 'race' ? GOAL : bestOf() || GOAL;
+const target = () => race.mode === 'race' ? race.pace.goal : bestOf() || race.pace.goal;
 
 function startRace(level, m){
   m = m || 'race';
-  const p = player(), lr = rec(p, level.id);
-  race = {level, lr, mode:m, done:0, wrong:0, step:0, penalty:0, start:0, typed:'', cur:null,
+  const p = player(), lr = rec(p, level.id), pace = paceOf(p);
+  race = {level, lr, pace, mode:m, done:0, wrong:0, step:0, penalty:0, start:0, typed:'', cur:null,
           locked:true, missed:[], pending:[], last:'', finished:false, timers:[],
-          lives:LIVES, limit:level.t[0]*2000, qStart:0};
+          lives:LIVES, limit:level.t[0]*pace.limit*1000, qStart:0, held:0};
   const best = bestOf();
   $('raceTitle').textContent = level.name;
   $('me').textContent = p.name.charAt(0).toUpperCase();
@@ -380,7 +397,7 @@ function startRace(level, m){
     m === 'race'   ? (best ? 'R = ditt rekord, ' + sec(best) + ' s' : 'Första loppet sätter ditt rekord') :
     m === 'sprint' ? (best ? 'R = ditt rekord, ' + best + ' rätt' : 'Första minuten sätter ditt rekord') :
                      (best ? 'Målflaggan = ditt rekord, ' + best + ' rätt' : 'Första försöket sätter ditt rekord');
-  $('progress').textContent = m === 'race' ? '0 / ' + GOAL : '0 rätt';
+  $('progress').textContent = m === 'race' ? '0 / ' + pace.goal : '0 rätt';
   $('clock').className = 'clock' + (m === 'lives' ? ' hearts' : '');
   if (m === 'lives') $('clock').innerHTML = hearts(LIVES);
   else $('clock').textContent = m === 'sprint' ? sec(SPRINT) : '0,0';
@@ -402,14 +419,16 @@ function countdown(steps, done){
   }, i*700));
 }
 
-const elapsed = () => performance.now() - race.start + race.penalty;
+const elapsed = () => (race.held || performance.now()) - race.start + race.penalty;
+const hold = () => { if (race.pace.hold) race.held = performance.now(); };
 
 function tick(){
-  if (!race || race.finished || race.locked === 'quit') return;
+  /* no start time yet: a late frame from the previous race, during the countdown */
+  if (!race || !race.start || race.finished || race.locked === 'quit') return;
   const ms = elapsed();
   if (race.mode === 'race'){
     $('clock').textContent = sec(ms);
-    if (race.lr.best) place($('ghost'), ms / race.lr.best);
+    if (bestOf()) place($('ghost'), ms / bestOf());
   } else if (race.mode === 'sprint'){
     $('clock').textContent = sec(Math.max(0, SPRINT - ms));
     place($('ghost'), ms / SPRINT);
@@ -425,6 +444,7 @@ function tick(){
 
 function next(){
   race.step++; race.typed = '';
+  if (race.held){ race.start += performance.now() - race.held; race.held = 0; }
   let p = null;
   const due = race.pending.findIndex(x => x.due <= race.step);
   if (due > -1) p = race.pending.splice(due,1)[0].p;
@@ -468,24 +488,24 @@ function check(){
 }
 
 function correct(){
-  race.locked = true; race.done++;
+  race.locked = true; race.done++; hold();
   drawProblem('good', race.cur.a);
   if (race.cur.fromMissed && race.firstTry)
     race.lr.missed = race.lr.missed.filter(m => m.q !== race.cur.q);
   place($('me'), race.done / target());
   if (race.mode === 'race'){
-    $('progress').textContent = race.done + ' / ' + GOAL;
-    if (race.done >= GOAL) return finish();
+    $('progress').textContent = race.done + ' / ' + race.pace.goal;
+    if (race.done >= race.pace.goal) return finish();
   } else {
     $('progress').textContent = race.done + ' rätt';
-    if (race.mode === 'lives') race.limit = Math.max(race.level.t[1]*700, race.limit*.94);
+    if (race.mode === 'lives') race.limit = Math.max(race.level.t[1]*race.pace.floor*1000, race.limit*race.pace.shrink);
   }
-  later(next, 170);
+  later(next, race.pace.right);
 }
 
 /* a wrong answer, or in lives mode also running out of time */
 function wrong(){
-  race.locked = true; race.wrong++; race.firstTry = false;
+  race.locked = true; race.wrong++; race.firstTry = false; hold();
   if (race.mode !== 'lives') race.penalty += PENALTY;
   const p = {q:race.cur.q, a:race.cur.a, blank:race.cur.blank};
   if (!race.missed.some(m => m.q === p.q)) race.missed.push(p);
@@ -494,28 +514,28 @@ function wrong(){
   $('problem').classList.remove('shake'); void $('problem').offsetWidth; $('problem').classList.add('shake');
   if (race.mode === 'lives'){
     race.lives--; $('clock').innerHTML = hearts(race.lives);
-    if (!race.lives) return later(finish, 1100);
+    if (!race.lives) return later(finish, race.pace.wrong);
   }
-  later(next, 1100);
+  later(next, race.pace.wrong);
 }
 
 function finish(){
   if (race.finished) return;
   race.finished = true; race.timers.forEach(clearTimeout); race.timers = [];
-  const m = race.mode, l = race.level, lr = race.lr;
+  const m = race.mode, l = race.level, lr = race.lr, pace = race.pace, key = recKey(m, pace);
   const time = m === 'sprint' ? SPRINT : elapsed();
-  const avg = m === 'race' ? time / 1000 / GOAL : race.done ? time / 1000 / race.done : null;
+  const avg = m === 'race' ? time / 1000 / pace.goal : race.done ? time / 1000 / race.done : null;
   let stars = 0, record, prevBest;
   if (m === 'race'){
-    stars = 1 + (avg <= l.t[0] ? 1 : 0) + (avg <= l.t[1] ? 1 : 0);
-    prevBest = lr.best;
+    stars = 1 + (avg <= l.t[0]*pace.star ? 1 : 0) + (avg <= l.t[1]*pace.star ? 1 : 0);
+    prevBest = lr[key];
     record = !prevBest || time < prevBest;
-    if (record) lr.best = Math.round(time);
+    if (record) lr[key] = Math.round(time);
     lr.stars = Math.max(lr.stars || 0, stars);
   } else {
-    prevBest = lr[m] || 0;
+    prevBest = lr[key] || 0;
     record = race.done > prevBest;
-    if (record) lr[m] = race.done;
+    if (record) lr[key] = race.done;
   }
   const merged = race.missed.concat(lr.missed.filter(m => !race.missed.some(x => x.q === m.q)));
   lr.missed = merged.slice(0, 12);
@@ -537,7 +557,7 @@ function showResult(time, avg, stars, record, prevBest){
   $('sTimeL').textContent = 'sekunder';
   let next = '';
   if (stars < 3){
-    const target = (stars === 1 ? l.t[0] : l.t[1]) * GOAL * 1000;
+    const target = (stars === 1 ? l.t[0] : l.t[1]) * race.pace.star * race.pace.goal * 1000;
     next = 'Klara loppet på ' + sec(target) + ' sekunder för ' + (stars + 1) + ' stjärnor. Varje fel kostar 3 sekunder.';
   } else if (!record) {
     next = 'Rekordet är ' + sec(prevBest) + ' sekunder. ' + sec(time - prevBest) + ' sekunder kvar att kapa.';
