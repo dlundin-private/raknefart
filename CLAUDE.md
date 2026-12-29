@@ -18,6 +18,7 @@ Docs, code comments and commit messages are in English. The game itself is in Sw
 - `manifest.webmanifest` and `icons/` — let the game be added to the home screen.
 - `fonts/` — the fonts (woff2) with their OFL licences.
 - `CNAME` — custom domain for GitHub Pages.
+- `CHANGELOG.md` — release notes, newest first. Add an entry whenever `VERSION` is bumped.
 - `CLAUDE.md` — this file.
 
 ## Offline mode
